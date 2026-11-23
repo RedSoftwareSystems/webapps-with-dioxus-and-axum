@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: demo
+    ports:
+      - "5432:5432"
+    volumes:
+      # postgres:18+ stores data in a version-specific subdirectory and expects
+      # the mount at /var/lib/postgresql, not /var/lib/postgresql/data.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Test-mode OIDC provider. The demo config (LOCAL_TEST) is unsafe by design;
+  # never use it outside local development.
+  rauthy:
+    image: ghcr.io/sebadob/rauthy:0.37.2
+    environment:
+      LOCAL_TEST: "true"
+      # The browser resolves *.localhost to 127.0.0.1; containers resolve the
+      # network alias below. Same issuer for both sides of the OIDC flow.
+      PUB_URL: rauthy.localhost:8443
+      RP_ID: rauthy.localhost
+      RP_ORIGIN: https://rauthy.localhost:8443
+      BOOTSTRAP_DIR: /app/bootstrap
+    volumes:
+      - ../rauthy/bootstrap:/app/bootstrap:ro
+      - rauthy-data:/app/data
+    ports:
+      - "8443:8443"
+    networks:
+      default:
+        aliases:
+          - rauthy.localhost
+
+volumes:
+  db-data:
+  rauthy-data:

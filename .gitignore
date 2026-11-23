@@ -1,0 +1,14 @@
+/target
+.run/
+.env
+.Trash*
+/java-sample
+.plans/archive
+pkcs11
+/out
+/certs/
+
+# slide build artifacts
+/slides/slides.html
+/slides/slides.pdf
+/slides/slides.pptx

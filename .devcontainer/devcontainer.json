@@ -1,0 +1,73 @@
+{
+  "name": "webapps-with-dioxus-and-axum dev container",
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/webapps-with-dioxus-and-axum",
+  "shutdownAction": "stopCompose",
+  "forwardPorts": [
+    "app:8080",
+    "db:5432",
+    "rauthy:8443"
+  ],
+  "portsAttributes": {
+    "8080": {
+      "label": "Demo app (Dioxus + Axum)",
+      "onAutoForward": "notify"
+    },
+    "5432": {
+      "label": "Postgres (demo)",
+      "onAutoForward": "silent"
+    },
+    "8443": {
+      "label": "Rauthy OIDC (self-signed TLS)",
+      "onAutoForward": "notify"
+    }
+  },
+  // Docker-in-Docker: a private daemon inside the devcontainer, so the
+  // `docker/` stack can be built and run without mounting the host socket.
+  // The feature installs the CLI, daemon, buildx and compose v2, and declares
+  // the privileged mode and /var/lib/docker volumes it needs.
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "tamasfe.even-better-toml"
+      ],
+      "settings": {
+        "rust-analyzer.cargo.features": "all",
+        "rust-analyzer.check.command": "clippy",
+        "terminal.integrated.defaultProfile.linux": "zsh"
+      }
+    }
+  },
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "SSH_AUTH_SOCK": "/ssh-agent",
+    "GIT_USER_NAME": "${localEnv:GIT_USER_NAME}",
+    "GIT_USER_EMAIL": "${localEnv:GIT_USER_EMAIL}"
+  },
+  // SSH agent forwarding only. The host agent socket is mounted so git/ssh can
+  // sign with keys held on the host; the private key material never enters the
+  // container. ~/.ssh is deliberately NOT mounted: a readonly bind mount still
+  // allows reads, so an unencrypted private key there would be exfiltratable by
+  // anything running in the container (including an AI agent).
+  // Scope the keys loaded in your host agent (dedicated deploy key) rather than
+  // forwarding a broad personal key.
+  "mounts": [
+    "source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind",
+    "source=${localEnv:HOME}/.gitconfig,target=/home/vscode/.gitconfig,type=bind,readonly"
+  ],
+  // Keep the compose service command (which fixes volume ownership) instead
+  // of letting the devcontainer runtime replace it with a `sleep infinity` stub.
+  "overrideCommand": false,
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  // Fallback for runtimes that ignore the docker-in-docker feature entrypoint:
+  // start dockerd if needed, and warn if the host pcscd socket is missing.
+  // NOTE: single-token command only. Zed flattens lifecycle commands into a
+  // shell string without quoting, so any `-c` script with spaces or shell
+  // operators gets mangled (see pgrep: no matching criteria specified).
+  "postStartCommand": "/workspaces/webapps-with-dioxus-and-axum/.devcontainer/post-start.sh"
+}

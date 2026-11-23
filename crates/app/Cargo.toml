@@ -1,0 +1,49 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus = { workspace = true }
+demo-ui = { path = "../demo-ui" }
+shared-types = { path = "../shared-types" }
+serde_json = "1"
+uuid = { workspace = true }
+thiserror = { version = "2", optional = true }
+tracing = { version = "0.1", optional = true }
+axum = { version = "0.8", optional = true }
+axum-extra = { version = "0.10", features = ["cookie"], optional = true }
+openidconnect = { version = "4.1", optional = true }
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls",
+], optional = true }
+serde = { workspace = true }
+tokio = { version = "1", features = ["full"], optional = true }
+dioxus-cli-config = { version = "0.7.10", optional = true }
+sqlx = { version = "0.9", features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "postgres",
+    "uuid",
+    "migrate",
+], optional = true }
+
+[features]
+default = []
+web = ["dioxus/web"]
+server = [
+    "dioxus/server",
+    "dep:axum",
+    "dep:axum-extra",
+    "dep:openidconnect",
+    "dep:reqwest",
+    "dep:tokio",
+    "dep:dioxus-cli-config",
+    "dep:sqlx",
+    "dep:thiserror",
+    "dep:tracing",
+]
