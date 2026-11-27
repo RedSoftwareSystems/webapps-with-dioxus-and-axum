@@ -51,7 +51,7 @@ impl AppError {
 
                 ApiError {
                     code: ApiErrorCode::Internal,
-                    message: "Errore di autenticazione".to_string(),
+                    message: "Authentication error".to_string(),
                 }
             }
             Self::Database(error) => {
@@ -59,7 +59,7 @@ impl AppError {
 
                 ApiError {
                     code: ApiErrorCode::Internal,
-                    message: "Errore interno".to_string(),
+                    message: "Internal error".to_string(),
                 }
             }
         }
@@ -91,18 +91,18 @@ mod tests {
 
     #[test]
     fn validation_maps_to_422_with_its_message() {
-        let error = AppError::Validation("Il titolo è obbligatorio".to_string());
+        let error = AppError::Validation("Title is required".to_string());
 
         assert_eq!(error.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
         let api_error = error.api_error();
         assert_eq!(api_error.code, ApiErrorCode::Validation);
-        assert_eq!(api_error.message, "Il titolo è obbligatorio");
+        assert_eq!(api_error.message, "Title is required");
     }
 
     #[test]
     fn not_found_maps_to_404() {
-        let error = AppError::NotFound("Ticket non trovato".to_string());
+        let error = AppError::NotFound("Ticket not found".to_string());
 
         assert_eq!(error.status(), StatusCode::NOT_FOUND);
         assert_eq!(error.api_error().code, ApiErrorCode::NotFound);
@@ -110,24 +110,24 @@ mod tests {
 
     #[test]
     fn unauthorized_maps_to_401_with_its_message() {
-        let error = AppError::Unauthorized("sessione mancante".to_string());
+        let error = AppError::Unauthorized("missing session".to_string());
 
         assert_eq!(error.status(), StatusCode::UNAUTHORIZED);
 
         let api_error = error.api_error();
         assert_eq!(api_error.code, ApiErrorCode::Unauthorized);
-        assert_eq!(api_error.message, "sessione mancante");
+        assert_eq!(api_error.message, "missing session");
     }
 
     #[test]
     fn auth_errors_do_not_leak_details() {
-        let error = AppError::Auth("OIDC discovery fallita".to_string());
+        let error = AppError::Auth("OIDC discovery failed".to_string());
 
         assert_eq!(error.status(), StatusCode::BAD_GATEWAY);
 
         let api_error = error.api_error();
         assert_eq!(api_error.code, ApiErrorCode::Internal);
-        assert_eq!(api_error.message, "Errore di autenticazione");
+        assert_eq!(api_error.message, "Authentication error");
     }
 
     #[test]
@@ -138,12 +138,12 @@ mod tests {
 
         let api_error = error.api_error();
         assert_eq!(api_error.code, ApiErrorCode::Internal);
-        assert_eq!(api_error.message, "Errore interno");
+        assert_eq!(api_error.message, "Internal error");
     }
 
     #[test]
     fn server_fn_error_carries_the_typed_payload() {
-        let error: ServerFnError = AppError::Validation("Titolo troppo lungo".to_string()).into();
+        let error: ServerFnError = AppError::Validation("Title too long".to_string()).into();
 
         let ServerFnError::ServerError { code, details, .. } = error else {
             panic!("expected a server error");
@@ -155,6 +155,6 @@ mod tests {
         let api_error: ApiError = serde_json::from_value(details).expect("decode details");
 
         assert_eq!(api_error.code, ApiErrorCode::Validation);
-        assert_eq!(api_error.message, "Titolo troppo lungo");
+        assert_eq!(api_error.message, "Title too long");
     }
 }

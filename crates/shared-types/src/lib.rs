@@ -66,7 +66,7 @@ mod tests {
     fn api_error_roundtrips_through_json() {
         let error = ApiError {
             code: ApiErrorCode::Validation,
-            message: "Il titolo è obbligatorio".to_string(),
+            message: "Title is required".to_string(),
         };
 
         let json = serde_json::to_string(&error).expect("serialize");

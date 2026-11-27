@@ -37,12 +37,12 @@ fn validate(input: &NewTicket) -> Result<(), AppError> {
     let title = input.title.trim();
 
     if title.is_empty() {
-        return Err(AppError::Validation("Il titolo è obbligatorio".to_string()));
+        return Err(AppError::Validation("Title is required".to_string()));
     }
 
     if title.chars().count() > MAX_TITLE_LEN {
         return Err(AppError::Validation(format!(
-            "Il titolo non può superare {MAX_TITLE_LEN} caratteri"
+            "Title cannot exceed {MAX_TITLE_LEN} characters"
         )));
     }
 
@@ -166,7 +166,7 @@ mod tests {
     #[tokio::test]
     async fn unauthenticated_server_functions_are_rejected() {
         let create_error = create_ticket(NewTicket {
-            title: "ticket senza sessione".to_string(),
+            title: "ticket without session".to_string(),
             body: String::new(),
         })
         .await

@@ -15,9 +15,9 @@ pub fn Home() -> Element {
             }
             h1 { class: "home-title", "Demo Tickets" }
             p { class: "home-lede",
-                "Webapp fullstack in Rust: Axum sul server, Dioxus nel browser."
+                "Fullstack webapp in Rust: Axum on the server, Dioxus in the browser."
             }
-            Link { class: "btn btn-primary", to: Route::Tickets {}, "Vai ai ticket" }
+            Link { class: "btn btn-primary", to: Route::Tickets {}, "Go to tickets" }
         }
     }
 }

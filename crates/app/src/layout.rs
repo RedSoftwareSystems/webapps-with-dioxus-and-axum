@@ -16,10 +16,10 @@ pub fn Layout() -> Element {
                 {match &*user {
                     Some(Ok(Some(user))) => rsx! {
                         span { class: "site-user", "{user.email}" }
-                        a { class: "btn btn-secondary", href: "/auth/logout", "Esci" }
+                        a { class: "btn btn-secondary", href: "/auth/logout", "Sign out" }
                     },
                     Some(Ok(None)) => rsx! {
-                        a { class: "btn btn-primary", href: "/auth/login", "Accedi" }
+                        a { class: "btn btn-primary", href: "/auth/login", "Sign in" }
                     },
                     Some(Err(error)) => rsx! {
                         span { class: "site-user", "{crate::api_error::api_error(error).message}" }

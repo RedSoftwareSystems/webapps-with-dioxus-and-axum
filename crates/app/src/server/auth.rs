@@ -44,7 +44,7 @@ type OidcClient = CoreClient<
 static AUTH: OnceLock<AuthState> = OnceLock::new();
 
 fn env_var(name: &str) -> Result<String, AppError> {
-    std::env::var(name).map_err(|_| AppError::Auth(format!("{name} non impostata")))
+    std::env::var(name).map_err(|_| AppError::Auth(format!("{name} is not set")))
 }
 
 /// Discovers the provider metadata and stores the OIDC client.
@@ -65,17 +65,17 @@ pub async fn init() -> Result<(), AppError> {
 
     let http_client = builder
         .build()
-        .map_err(|error| AppError::Auth(format!("client HTTP OIDC: {error}")))?;
+        .map_err(|error| AppError::Auth(format!("OIDC HTTP client: {error}")))?;
 
     let issuer_url = IssuerUrl::new(issuer)
-        .map_err(|error| AppError::Auth(format!("OIDC_ISSUER non valido: {error}")))?;
+        .map_err(|error| AppError::Auth(format!("invalid OIDC_ISSUER: {error}")))?;
 
     let metadata = CoreProviderMetadata::discover_async(issuer_url, &http_client)
         .await
-        .map_err(|error| AppError::Auth(format!("OIDC discovery fallita: {error}")))?;
+        .map_err(|error| AppError::Auth(format!("OIDC discovery failed: {error}")))?;
 
     let redirect_url = RedirectUrl::new(redirect_url)
-        .map_err(|error| AppError::Auth(format!("OIDC_REDIRECT_URL non valido: {error}")))?;
+        .map_err(|error| AppError::Auth(format!("invalid OIDC_REDIRECT_URL: {error}")))?;
 
     let client: OidcClient =
         CoreClient::from_provider_metadata(metadata, ClientId::new(client_id), None)
@@ -85,14 +85,14 @@ pub async fn init() -> Result<(), AppError> {
         client,
         http_client,
     })
-    .map_err(|_| AppError::Auth("OIDC già inizializzato".to_string()))?;
+    .map_err(|_| AppError::Auth("OIDC already initialized".to_string()))?;
 
     Ok(())
 }
 
 fn auth_state() -> Result<&'static AuthState, AppError> {
     AUTH.get()
-        .ok_or_else(|| AppError::Auth("OIDC non inizializzato".to_string()))
+        .ok_or_else(|| AppError::Auth("OIDC not initialized".to_string()))
 }
 
 /// Parses a session/state value. Both are UUIDv4 security tokens.
@@ -175,7 +175,7 @@ async fn session_user(pool: &PgPool, id: Uuid) -> Result<Option<AuthUser>, AppEr
 async fn require_session_id(pool: &PgPool, id: Uuid) -> Result<AuthUser, AppError> {
     session_user(pool, id)
         .await?
-        .ok_or_else(|| AppError::Unauthorized("Sessione non valida o scaduta".to_string()))
+        .ok_or_else(|| AppError::Unauthorized("Invalid or expired session".to_string()))
 }
 
 /// Validates the session cookie and returns the logged-in user.
@@ -183,7 +183,7 @@ pub async fn require_session(cookies: &CookieJar) -> Result<AuthUser, AppError> 
     let id = cookies
         .get(SESSION_COOKIE)
         .and_then(|cookie| uuid_from_cookie(cookie.value()))
-        .ok_or_else(|| AppError::Unauthorized("Sessione mancante".to_string()))?;
+        .ok_or_else(|| AppError::Unauthorized("Missing session".to_string()))?;
 
     require_session_id(db::pool()?, id).await
 }
@@ -235,44 +235,44 @@ pub async fn callback(
             .unwrap_or_default();
 
         return Err(AppError::Unauthorized(format!(
-            "Login annullato: {error}{description}"
+            "Login cancelled: {error}{description}"
         )));
     }
 
     let state = params
         .state
-        .ok_or_else(|| AppError::Unauthorized("Stato OIDC mancante".to_string()))?;
+        .ok_or_else(|| AppError::Unauthorized("Missing OIDC state".to_string()))?;
     let state_id = uuid_from_cookie(&state)
-        .ok_or_else(|| AppError::Unauthorized("Stato OIDC non valido".to_string()))?;
+        .ok_or_else(|| AppError::Unauthorized("Invalid OIDC state".to_string()))?;
     let (nonce, pkce_verifier) = take_login_state(db::pool()?, state_id)
         .await?
-        .ok_or_else(|| AppError::Unauthorized("Stato OIDC scaduto".to_string()))?;
+        .ok_or_else(|| AppError::Unauthorized("Expired OIDC state".to_string()))?;
     let code = params
         .code
-        .ok_or_else(|| AppError::Unauthorized("Codice OIDC mancante".to_string()))?;
+        .ok_or_else(|| AppError::Unauthorized("Missing OIDC code".to_string()))?;
 
     let auth = auth_state()?;
     let token_response = auth
         .client
         .exchange_code(AuthorizationCode::new(code))
-        .map_err(|error| AppError::Auth(format!("richiesta token non valida: {error}")))?
+        .map_err(|error| AppError::Auth(format!("invalid token request: {error}")))?
         .set_pkce_verifier(PkceCodeVerifier::new(pkce_verifier))
         .request_async(&auth.http_client)
         .await
-        .map_err(|error| AppError::Auth(format!("scambio codice fallito: {error}")))?;
+        .map_err(|error| AppError::Auth(format!("code exchange failed: {error}")))?;
 
     let id_token = token_response
         .id_token()
-        .ok_or_else(|| AppError::Auth("risposta token senza id_token".to_string()))?;
+        .ok_or_else(|| AppError::Auth("token response without id_token".to_string()))?;
     let id_token_verifier = auth.client.id_token_verifier();
     let claims = id_token
         .claims(&id_token_verifier, &Nonce::new(nonce))
-        .map_err(|error| AppError::Auth(format!("ID token non valido: {error}")))?;
+        .map_err(|error| AppError::Auth(format!("invalid ID token: {error}")))?;
 
     let email = claims
         .email()
         .map(|email| email.as_str().to_string())
-        .ok_or_else(|| AppError::Auth("ID token senza email".to_string()))?;
+        .ok_or_else(|| AppError::Auth("ID token without email".to_string()))?;
     let name = email
         .split('@')
         .next()

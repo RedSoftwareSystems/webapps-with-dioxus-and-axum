@@ -21,8 +21,8 @@ pub fn Tickets() -> Element {
     if unauthorized {
         return rsx! {
             Card { title: "Tickets",
-                p { "Accedi per vedere i ticket." }
-                a { class: "btn btn-primary", href: "/auth/login", "Accedi" }
+                p { "Sign in to see the tickets." }
+                a { class: "btn btn-primary", href: "/auth/login", "Sign in" }
             }
         };
     }
@@ -32,18 +32,18 @@ pub fn Tickets() -> Element {
     rsx! {
         Card { title: "Tickets",
             Input {
-                label: "Titolo",
+                label: "Title",
                 value: title(),
-                placeholder: "Cosa c'è da fare?",
+                placeholder: "What needs to be done?",
                 oninput: move |value| title.set(value),
             }
             Input {
-                label: "Dettagli",
+                label: "Details",
                 value: body(),
                 oninput: move |value| body.set(value),
             }
             Button {
-                label: "Crea",
+                label: "Create",
                 onclick: move |_| async move {
                     let input = NewTicket {
                         title: title(),
@@ -66,7 +66,7 @@ pub fn Tickets() -> Element {
             }
             {match &*tickets_state {
                 Some(Ok(list)) if list.is_empty() => rsx! {
-                    p { "Nessun ticket." }
+                    p { "No tickets." }
                 },
                 Some(Ok(list)) => rsx! {
                     ul { class: "ticket-list",
@@ -84,7 +84,7 @@ pub fn Tickets() -> Element {
                     p { class: "error", "{api_error(error).message}" }
                 },
                 None => rsx! {
-                    p { "Caricamento..." }
+                    p { "Loading..." }
                 },
             }}
         }
