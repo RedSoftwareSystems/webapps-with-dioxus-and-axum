@@ -1,119 +1,119 @@
-# Webapps in Rust con Dioxus e Axum
+# Webapps in Rust with Dioxus and Axum
 
-Scaletta del talk.
+Talk outline.
 
-| Campo | Valore |
-|-------|--------|
-| Titolo | Webapps in Rust con Dioxus e Axum |
-| Durata | 45 minuti (≈40 di contenuto + Q&A) |
-| Livello | Intermedio — si assume Rust base, non si assume esperienza web |
-| Formato | Slide + demo live, con fallback registrato |
-| Stack di riferimento | Dioxus 0.7, Axum 0.8, `sqlx` 0.9, `openidconnect` 4, `tower-http` |
+| Field | Value |
+|-------|-------|
+| Title | Webapps in Rust with Dioxus and Axum |
+| Duration | 45 minutes (≈40 of content + Q&A) |
+| Level | Intermediate — basic Rust assumed, no web experience assumed |
+| Format | Slides + live demo, with recorded fallback |
+| Reference stack | Dioxus 0.7, Axum 0.8, `sqlx` 0.9, `openidconnect` 4, `tower-http` |
 
-## Obiettivi
+## Goals
 
-Al termine il pubblico deve sapere:
+By the end the audience should know:
 
-1. Come si struttura un backend Axum (router, state, errori, middleware).
-2. Come funziona il modello di UI di Dioxus 0.7 (componenti, signal, routing).
-3. Come i due si combinano in un'app fullstack: server functions, SSR, hydration.
-4. Come integrare OpenID Connect in un'app fullstack Rust: authorization code + PKCE, sessioni server-side, server function protette.
-5. Quali sono i costi reali dello stack (compile time, WASM, ecosistema).
+1. How to structure an Axum backend (router, state, errors, middleware).
+2. How Dioxus 0.7's UI model works (components, signals, routing).
+3. How the two combine into a fullstack app: server functions, SSR, hydration.
+4. How to integrate OpenID Connect into a fullstack Rust app: authorization code + PKCE, server-side sessions, protected server functions.
+5. What the real costs of the stack are (compile time, WASM, ecosystem).
 
-## Scaletta
+## Outline
 
-| # | Blocco | Min | Contenuto |
-|---|--------|-----|-----------|
-| 1 | Perché Rust nel web | 4 | Il problema: due linguaggi, due modelli, due bug. Cosa cambia con un solo stack end-to-end. Cosa *non* risolve (compile time, ecosistema, WASM). |
-| 2 | Axum: il backend | 7 | `Router`, handler, extractors, `State`, middleware `tower`/`tower-http`, errori tipizzati. Live: 3 endpoint + `/health`. |
-| 3 | Dioxus 0.7: la UI | 9 | `rsx!`, componenti, props, `Signal`/`use_signal`, `use_memo`, `use_resource`, `Routable`. Live: lista + form reattivo. |
-| 4 | Fullstack: unire i due | 8 | Struttura del workspace, feature `server`/`web`, `#[server]`/`#[post]`, hydration e `use_server_future`, il confine client/server. Come Axum resta il server (router esteso/mergiato). |
-| 5 | Demo end-to-end | 6 | Flusso completo: login OIDC → form → server fn → DB (`sqlx`) → render SSR → idratazione → navigazione client-side. |
-| 6 | OIDC e sessioni | 4 | Authorization code + PKCE, state/nonce, callback, ID token, sessione su Postgres, cookie, server function protette. |
-| 7 | Oltre la demo | 2 | Errori, testing, `dx bundle`, dimensione WASM, deploy single-binary. |
+| # | Block | Min | Content |
+|---|-------|-----|---------|
+| 1 | Why Rust on the web | 4 | The problem: two languages, two models, two bugs. What changes with a single end-to-end stack. What it does *not* solve (compile time, ecosystem, WASM). |
+| 2 | Axum: the backend | 7 | `Router`, handlers, extractors, `State`, `tower`/`tower-http` middleware, typed errors. Live: 3 endpoints + `/health`. |
+| 3 | Dioxus 0.7: the UI | 9 | `rsx!`, components, props, `Signal`/`use_signal`, `use_memo`, `use_resource`, `Routable`. Live: list + reactive form. |
+| 4 | Fullstack: joining the two | 8 | Workspace structure, `server`/`web` features, `#[server]`/`#[post]`, hydration and `use_server_future`, the client/server boundary. How Axum stays the server (extended/merged router). |
+| 5 | End-to-end demo | 6 | Full flow: OIDC login → form → server fn → DB (`sqlx`) → SSR render → hydration → client-side navigation. |
+| 6 | OIDC and sessions | 4 | Authorization code + PKCE, state/nonce, callback, ID token, session on Postgres, cookie, protected server functions. |
+| 7 | Beyond the demo | 2 | Errors, testing, `dx bundle`, WASM size, single-binary deploy. |
 | 8 | Q&A | 2–5 | Buffer. |
 
-Totale contenuto: ~40 min + Q&A.
+Total content: ~40 min + Q&A.
 
-## Dettaglio blocchi
+## Block details
 
-### 1. Intro — Perché Rust nel web (4')
+### 1. Intro — Why Rust on the web (4')
 
-- Perché un talk: la webapp tipica ha 2 codebase, 2 set di tipi, 2 modi di sbagliare.
-- Tesi: Rust fullstack = un tipo condiviso dal DB al DOM.
-- Onestà: compile time (cold build minuti, loop incrementale ~1 s su app piccola), ecosistema UI più giovane, WASM ~700 KB gz vs ~250 KB Angular (no code splitting per rotta).
-- Mappa del talk (1 slide).
+- Why a talk: the typical webapp has 2 codebases, 2 sets of types, 2 ways to be wrong.
+- Thesis: fullstack Rust = one shared type from the DB to the DOM.
+- Honesty: compile time (cold build minutes, incremental loop ~1 s on a small app), younger UI ecosystem, WASM ~700 KB gz vs ~250 KB Angular (no per-route code splitting).
+- Talk map (1 slide).
 
-### 2. Axum — il backend (7')
+### 2. Axum — the backend (7')
 
 - `Router` + `get`/`post`, path params, `Json<T>`.
-- `State` e `AppState` (pool DB, config).
-- Errori: `IntoResponse` custom + `thiserror` → risposte JSON coerenti.
+- `State` and `AppState` (DB pool, config).
+- Errors: custom `IntoResponse` + `thiserror` → consistent JSON responses.
 - Middleware: `TraceLayer`, `CorsLayer`, timeout.
 - Demo: `GET /api/health`, `GET /api/items`, `POST /api/items`.
-- Slide "perché Axum": tower ecosystem, zero-magic, composabile.
+- Slide "why Axum": tower ecosystem, zero-magic, composable.
 
-### 3. Dioxus 0.7 — la UI (9')
+### 3. Dioxus 0.7 — the UI (9')
 
-- `rsx!` come macro, non template language: è Rust, quindi type-checked.
-- Componenti = funzioni `#[component]`, props owned + `PartialEq`.
-- Reattività fine-grained: `Signal`, `.read()`/`.write()`, `use_memo`, `use_resource`.
-- Routing: enum `Routable`, `#[layout]`, `Outlet`.
-- Demo: contatore → lista → form con validazione client.
-- Slide: "cosa NON è" (non è React con Rust sopra; niente VDOM diff globale).
+- `rsx!` as a macro, not a template language: it's Rust, so type-checked.
+- Components = `#[component]` functions, owned props + `PartialEq`.
+- Fine-grained reactivity: `Signal`, `.read()`/`.write()`, `use_memo`, `use_resource`.
+- Routing: `Routable` enum, `#[layout]`, `Outlet`.
+- Demo: counter → list → form with client validation.
+- Slide: "what it is NOT" (not React with Rust on top; no global VDOM diff).
 
-### 4. Fullstack — unire i due (8')
+### 4. Fullstack — joining the two (8')
 
-- Struttura del workspace: `crates/app` (binario fullstack), `crates/shared-types` (DTO), `crates/demo-ui` (componenti presentazionali).
-- Dentro `app`: `routes.rs` e `pages/` sono condivisi; `server/` è solo server, dietro `#[cfg(feature = "server")]`.
-- Split in due binari via feature flags: `server` vs `web`.
-- `#[server]` / `#[post]`: stessa firma, endpoint generato, client stub tipizzato.
-- Hydration: HTML dal server, poi il client prende il controllo. Regola d'oro: primo render identico.
-- `use_server_future` vs `use_resource` (dati già presenti al primo paint).
-- Codice browser-only solo in `use_effect`.
-- Come convivono: Axum come server reale, Dioxus montato sopra; API pubbliche e server fn nello stesso router.
-- Slide: diagramma richiesta SSR → hydrate → server fn.
+- Workspace structure: `crates/app` (fullstack binary), `crates/shared-types` (DTOs), `crates/demo-ui` (presentational components).
+- Inside `app`: `routes.rs` and `pages/` are shared; `server/` is server-only, behind `#[cfg(feature = "server")]`.
+- Split into two binaries via feature flags: `server` vs `web`.
+- `#[server]` / `#[post]`: same signature, generated endpoint, typed client stub.
+- Hydration: HTML from the server, then the client takes over. Golden rule: identical first render.
+- `use_server_future` vs `use_resource` (data already present at first paint).
+- Browser-only code only in `use_effect`.
+- How they coexist: Axum as the real server, Dioxus mounted on top; public APIs and server fns in the same router.
+- Slide: SSR request → hydrate → server fn diagram.
 
-### 5. Demo end-to-end (6')
+### 5. End-to-end demo (6')
 
-App minima ma completa (es. "ticket/note"):
+Minimal but complete app (e.g. "ticket/note"):
 
-1. `dx serve` → SSR visibile con JS disabilitato.
-2. Login OIDC → Rauthy → callback → sessione.
+1. `dx serve` → SSR visible with JS disabled.
+2. OIDC login → Rauthy → callback → session.
 3. Form → server fn → `sqlx` → insert.
-4. Navigazione client-side senza reload.
-5. Un errore di validazione server-side che arriva tipizzato al client.
-6. (Se tempo) hot reload: modifica UI, si vede subito.
+4. Client-side navigation without reload.
+5. A server-side validation error that reaches the client typed.
+6. (If time) hot reload: change the UI, see it immediately.
 
-### 6. OIDC e sessioni (4')
+### 6. OIDC and sessions (4')
 
-- Perché OIDC: l'identità è delegata a un provider esterno, la demo non gestisce password.
-- Flusso authorization code + PKCE: `/auth/login` genera state, nonce e code challenge; Rauthy autentica; `/auth/callback` scambia il code e verifica l'ID token.
-- Discovery da `OIDC_ISSUER`; client `demo` configurato in `rauthy/bootstrap/clients.json`.
-- Sessione server-side su Postgres (`sessions`), cookie `HttpOnly` + `SameSite=Lax`; `oidc_login_states` conserva nonce e PKCE verifier una sola volta.
-- Le server function chiamano `require_session`; la UI usa `current_user` (`/api/me`). Senza sessione: `401` con errore tipizzato.
-- Confine dichiarato: niente autorizzazione fine-grained, refresh token o logout federato. Rauthy in modalità test è infrastruttura della demo.
+- Why OIDC: identity is delegated to an external provider, the demo does not handle passwords.
+- Authorization code + PKCE flow: `/auth/login` generates state, nonce and code challenge; Rauthy authenticates; `/auth/callback` exchanges the code and verifies the ID token.
+- Discovery from `OIDC_ISSUER`; `demo` client configured in `rauthy/bootstrap/clients.json`.
+- Server-side session on Postgres (`sessions`), `HttpOnly` + `SameSite=Lax` cookie; `oidc_login_states` keeps the nonce and PKCE verifier only once.
+- Server functions call `require_session`; the UI uses `current_user` (`/api/me`). Without a session: `401` with a typed error.
+- Stated boundary: no fine-grained authorization, refresh tokens or federated logout. Rauthy in test mode is demo infrastructure.
 
-### 7. Oltre la demo (2')
+### 7. Beyond the demo (2')
 
-- ID: UUIDv7 per chiavi DB, v4 per token/URL pubblici.
-- Testing: unit sui handler, test sui componenti, e2e.
-- Build: `dx bundle`, `wasm-opt`, profilo release, asset embedded → un binario.
-- Deploy: Docker / fly.io / VPS, un solo artefatto.
-- **Fuori scope, dichiarato**: autorizzazione fine-grained, deploy reale, CI, osservabilità, test e2e nel browser.
+- IDs: UUIDv7 for DB keys, v4 for tokens/public URLs.
+- Testing: unit tests on handlers, component tests, e2e.
+- Build: `dx bundle`, `wasm-opt`, release profile, embedded assets → one binary.
+- Deploy: Docker / fly.io / VPS, a single artifact.
+- **Out of scope, stated**: fine-grained authorization, real deployment, CI, observability, browser e2e tests.
 
-## Cose da preparare prima
+## Things to prepare beforehand
 
-- **Demo repo**: scaffolding fatto (workspace: `crates/app`, `crates/shared-types`, `crates/demo-ui`). OIDC implementato in `crates/app/src/server/auth.rs`; Rauthy in modalità test crea `user@localhost` / `user` e il client OIDC `demo`.
-- **Fallback**: registrazione demo + branch `demo-final` taggato, se live fallisce.
-- **Slide "confronti"**: Leptos/Yew una riga ciascuno, senza flame.
-- **Verifica API**: controllare nei docs 0.7 l'API esatta per estendere il router Axum di Dioxus prima di metterla in slide.
-- **Domande su auth**: risposta pronta sul flusso implementato (PKCE, state/nonce, sessione DB) e sui limiti dichiarati (autorizzazione fine-grained, refresh token, logout federato).
+- **Demo repo**: scaffolding done (workspace: `crates/app`, `crates/shared-types`, `crates/demo-ui`). OIDC implemented in `crates/app/src/server/auth.rs`; Rauthy in test mode creates `user@localhost` / `user` and the `demo` OIDC client.
+- **Fallback**: demo recording + tagged `demo-final` branch, if the live fails.
+- **"Comparisons" slide**: Leptos/Yew one line each, no flame.
+- **API check**: verify in the 0.7 docs the exact API to extend Dioxus's Axum router before putting it on a slide.
+- **Auth questions**: ready answer on the implemented flow (PKCE, state/nonce, DB session) and on the stated limits (fine-grained authorization, refresh tokens, federated logout).
 
-## Stato
+## Status
 
-- [x] Scaletta approvata
-- [x] OIDC implementato e documentato
-- [x] Scaffolding progetto demo
-- [x] Slide
-- [ ] Registrazione fallback
+- [x] Outline approved
+- [x] OIDC implemented and documented
+- [x] Demo project scaffolding
+- [x] Slides
+- [ ] Fallback recording

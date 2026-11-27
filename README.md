@@ -1,158 +1,158 @@
-# Webapps in Rust con Dioxus e Axum
+# Webapps in Rust with Dioxus and Axum
 
-Demo del talk: una webapp fullstack in Rust, con Axum come server e Dioxus per la UI.
+Talk demo: a fullstack webapp in Rust, with Axum as the server and Dioxus for the UI.
 
-- **SSR + hydration**: la pagina arriva già renderizzata dal server, poi diventa interattiva.
-- **Server functions**: una funzione Rust, due lati. Il client chiama, il server esegue.
-- **Postgres** con `sqlx` e migrazioni embedded.
-- **Errori tipizzati**: il client riceve dati strutturati, non stringhe.
-- **Login OIDC** con Rauthy (modalità test) e sessioni server-side su Postgres.
+- **SSR + hydration**: the page arrives already rendered by the server, then becomes interactive.
+- **Server functions**: one Rust function, two sides. The client calls, the server runs.
+- **Postgres** with `sqlx` and embedded migrations.
+- **Typed errors**: the client receives structured data, not strings.
+- **OIDC login** with Rauthy (test mode) and server-side sessions on Postgres.
 
-## Prerequisiti
+## Prerequisites
 
-| Strumento | Versione usata |
-|-----------|----------------|
+| Tool | Version used |
+|------|--------------|
 | Rust | 1.95 |
 | Dioxus CLI (`dx`) | 0.7.10 |
-| Docker | qualsiasi recente |
-| Target wasm | `rustup target add wasm32-unknown-unknown` |
+| Docker | any recent |
+| wasm target | `rustup target add wasm32-unknown-unknown` |
 
-## Avvio
+## Running
 
-Il devcontainer avvia già `db` (Postgres) e `rauthy` (IdP OIDC di test).
-Dopo una modifica a `.devcontainer/compose.yaml` serve **rebuild/reopen** del
-devcontainer, altrimenti i nuovi servizi non partono.
+The devcontainer already starts `db` (Postgres) and `rauthy` (test OIDC IdP).
+After changing `.devcontainer/compose.yaml` you need a devcontainer **rebuild/reopen**,
+otherwise the new services do not start.
 
 ```bash
 # Dev server (SSR + hot reload)
 dx serve -p app
 ```
 
-Apri <http://localhost:8080>.
+Open <http://localhost:8080>.
 
-- `/` è la pagina con il logo.
-- `/tickets` richiede il login: usa `user@localhost` / `user`.
-- Rauthy è su <https://rauthy.localhost:8443> (certificato self-signed: accetta
-  l'avviso del browser). Il client OIDC si chiama `demo`.
-- La password admin casuale di Rauthy compare una sola volta nei log:
+- `/` is the page with the logo.
+- `/tickets` requires login: use `user@localhost` / `user`.
+- Rauthy is at <https://rauthy.localhost:8443> (self-signed certificate: accept the
+  browser warning). The OIDC client is called `demo`.
+- Rauthy's random admin password appears only once in the logs:
   `docker compose -f .devcontainer/compose.yaml logs rauthy`.
 
-Le migrazioni girano all'avvio del server: nessun passaggio manuale.
-Le variabili `DATABASE_URL` e `OIDC_*` sono già impostate dal devcontainer.
+Migrations run at server startup: no manual step.
+The `DATABASE_URL` and `OIDC_*` variables are already set by the devcontainer.
 
-### Reset del database di Rauthy
+### Resetting the Rauthy database
 
-Utente e client OIDC sono creati al primo avvio, solo su un database Rauthy
-vuoto. Per riapplicare `rauthy/bootstrap/*.json`:
+The user and the OIDC client are created on first start, only on an empty Rauthy
+database. To reapply `rauthy/bootstrap/*.json`:
 
 ```bash
 docker compose -f .devcontainer/compose.yaml down -v
 ```
 
-**Attenzione:** rimuove tutti i volumi del progetto devcontainer (Postgres,
-Rauthy, cache Cargo e target), non solo i dati di Rauthy.
+**Warning:** this removes all devcontainer project volumes (Postgres, Rauthy,
+Cargo cache and target), not just Rauthy data.
 
-## Struttura
+## Structure
 
 ```
 crates/
-  app/                  # binario fullstack: Axum + Dioxus
+  app/                  # fullstack binary: Axum + Dioxus
     src/main.rs         # entry: serve (server) / launch (web)
-    src/routes.rs       # solo enum Routable
+    src/routes.rs       # Routable enum only
     src/layout.rs       # header, nav, outlet
     src/pages.rs
     src/pages/          # home, tickets, ticket_detail
-    src/auth.rs         # server fn client-visible: current_user
-    src/server/         # solo server: db, errori, auth OIDC, server functions
-      auth.rs           # discovery OIDC, login, callback, sessioni
-      db.rs             # pool Postgres e migrazioni
-      error.rs          # AppError -> risposta tipizzata
-      tickets.rs        # server function protette da sessione
-    migrations/         # SQL embedded nel binario (ticket + auth)
-  shared-types/         # DTO serde condivisi client/server
-  demo-ui/              # componenti presentazionali, zero logica
-rauthy/bootstrap/       # utente e client OIDC creati al primo avvio
-.devcontainer/          # compose con app, db, rauthy
-docker/compose.yaml     # stack alternativo: Postgres + Rauthy
+    src/auth.rs         # client-visible server fn: current_user
+    src/server/         # server only: db, errors, OIDC auth, server functions
+      auth.rs           # OIDC discovery, login, callback, sessions
+      db.rs             # Postgres pool and migrations
+      error.rs          # AppError -> typed response
+      tickets.rs        # server functions guarded by the session
+    migrations/         # SQL embedded in the binary (tickets + auth)
+  shared-types/         # serde DTOs shared by client and server
+  demo-ui/              # presentational components, zero logic
+rauthy/bootstrap/       # user and OIDC client created on first start
+.devcontainer/          # compose with app, db, rauthy
+docker/compose.yaml     # alternative stack: Postgres + Rauthy
 ```
 
-## Comandi
+## Commands
 
 ```bash
-# test (i test di integrazione usano DATABASE_URL del devcontainer)
+# tests (integration tests use the devcontainer DATABASE_URL)
 cargo test --features server
 
-# fuori dal devcontainer usare localhost al posto di db
+# outside the devcontainer use localhost instead of db
 DATABASE_URL=postgres://demo:demo@localhost:5432/demo cargo test --features server
 
-# solo compilazione, senza database
+# compile only, no database
 cargo check -p app --features server
 cargo check -p app --features web --target wasm32-unknown-unknown
 
-# bundle di produzione
+# production bundle
 dx bundle -p app --platform web
 ```
 
 ## API
 
-| Metodo | Path | Descrizione |
+| Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/auth/login` | redirect a Rauthy (PKCE + state + nonce) |
-| `GET` | `/auth/callback` | scambio code, sessione, cookie |
-| `GET` | `/auth/logout` | cancella sessione e cookie |
-| `GET` | `/api/me` | utente corrente, oppure `null` |
-| `GET` | `/api/list_tickets` | lista dei ticket (richiede sessione) |
-| `POST` | `/api/create_ticket` | crea un ticket (richiede sessione) |
+| `GET` | `/auth/login` | redirect to Rauthy (PKCE + state + nonce) |
+| `GET` | `/auth/callback` | code exchange, session, cookie |
+| `GET` | `/auth/logout` | delete session and cookie |
+| `GET` | `/api/me` | current user, or `null` |
+| `GET` | `/api/list_tickets` | ticket list (requires session) |
+| `POST` | `/api/create_ticket` | create a ticket (requires session) |
 
-## Flusso OIDC
+## OIDC flow
 
-1. `GET /auth/login` → redirect a Rauthy con `state`, `nonce` e PKCE.
-2. Rauthy autentica l'utente (`user@localhost` / `user` in modalità test).
-3. `GET /auth/callback` → scambio del code, verifica dell'ID token, creazione
-   della sessione su Postgres.
-4. Il browser riceve il cookie `demo_session` (`HttpOnly`, `SameSite=Lax`).
-5. Le server function chiamano `require_session`; `/api/me` espone l'utente
-   corrente alla UI.
+1. `GET /auth/login` → redirect to Rauthy with `state`, `nonce` and PKCE.
+2. Rauthy authenticates the user (`user@localhost` / `user` in test mode).
+3. `GET /auth/callback` → code exchange, ID token verification, creation of the
+   session on Postgres.
+4. The browser receives the `demo_session` cookie (`HttpOnly`, `SameSite=Lax`).
+5. Server functions call `require_session`; `/api/me` exposes the current user
+   to the UI.
 
-File coinvolti:
+Files involved:
 
-- `crates/app/src/server/auth.rs` — discovery, login, callback, sessioni.
-- `crates/app/src/auth.rs` — server function `current_user`.
-- `crates/app/migrations/0002_auth.sql` — tabelle `sessions` e `oidc_login_states`.
-- `rauthy/bootstrap/clients.json` — client `demo` e redirect URI.
+- `crates/app/src/server/auth.rs` — discovery, login, callback, sessions.
+- `crates/app/src/auth.rs` — `current_user` server function.
+- `crates/app/migrations/0002_auth.sql` — `sessions` and `oidc_login_states` tables.
+- `rauthy/bootstrap/clients.json` — `demo` client and redirect URI.
 
-Il token OIDC non viene mai inviato al browser: il client usa solo il cookie di
-sessione. La sessione scade dopo 8 ore; lo stato di login monouso dopo 10 minuti.
+The OIDC token is never sent to the browser: the client only uses the session
+cookie. The session expires after 8 hours; the one-time login state after 10 minutes.
 
-Senza sessione le server function dei ticket rispondono `401` con payload
-tipizzato:
+Without a session the ticket server functions respond `401` with a typed
+payload:
 
 ```json
 {
   "code": 401,
   "data": {
     "ServerError": {
-      "message": "Sessione mancante",
+      "message": "Missing session",
       "code": 401,
-      "details": { "code": "unauthorized", "message": "Sessione mancante" }
+      "details": { "code": "unauthorized", "message": "Missing session" }
     }
   }
 }
 ```
 
-Esempio di errore di validazione (titolo vuoto) → `422` con
+Example validation error (empty title) → `422` with
 `details.code = "validation"`.
 
-## Note
+## Notes
 
-- `OIDC_ISSUER` deve includere il path dell'issuer Rauthy:
-  `https://rauthy.localhost:8443/auth/v1/` (Rauthy pubblica l'issuer con `/auth/v1/`).
-- `rauthy.localhost` funziona sia nel browser (`*.localhost` → `127.0.0.1`) sia
-  nei container (alias di rete Compose): stesso issuer per entrambi i lati.
-- Solo sviluppo: `LOCAL_TEST=true` usa la config demo di Rauthy,
-  `OIDC_INSECURE_TLS=true` accetta il certificato self-signed e il cookie di
-  sessione non ha `Secure`. In produzione servono TLS reale, cookie `Secure` e
-  una config Rauthy non-demo.
-- `uuid` ha la feature `js` attiva: senza, il target `wasm32-unknown-unknown` non compila.
-- Le server function usano `#[get("/api/...")]` / `#[post("/api/...")]` con path espliciti. Con `#[server]` il path include un hash della firma, comodo per evitare collisioni ma scomodo da chiamare a mano.
-- `sqlx` usa query runtime, non le macro `query!`: si compila senza database acceso. Il prezzo è nessuna verifica SQL a compile time.
+- `OIDC_ISSUER` must include the Rauthy issuer path:
+  `https://rauthy.localhost:8443/auth/v1/` (Rauthy publishes the issuer with `/auth/v1/`).
+- `rauthy.localhost` works both in the browser (`*.localhost` → `127.0.0.1`) and
+  in containers (Compose network alias): same issuer for both sides.
+- Development only: `LOCAL_TEST=true` uses Rauthy's demo config,
+  `OIDC_INSECURE_TLS=true` accepts the self-signed certificate and the session
+  cookie has no `Secure`. Production needs real TLS, a `Secure` cookie and
+  a non-demo Rauthy config.
+- `uuid` has the `js` feature enabled: without it the `wasm32-unknown-unknown` target does not compile.
+- Server functions use `#[get("/api/...")]` / `#[post("/api/...")]` with explicit paths. With `#[server]` the path includes a hash of the signature, handy to avoid collisions but awkward to call by hand.
+- `sqlx` uses runtime queries, not the `query!` macros: it compiles without a database running. The price is no SQL verification at compile time.

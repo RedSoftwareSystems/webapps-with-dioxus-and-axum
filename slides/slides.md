@@ -3,7 +3,7 @@ marp: true
 theme: default
 paginate: true
 size: 16:9
-header: 'Webapps in Rust con Dioxus e Axum'
+header: 'Webapps in Rust with Dioxus and Axum'
 style: |
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap');
 
@@ -131,55 +131,54 @@ style: |
 
 # Webapps in Rust
 
-## con Dioxus e Axum
+## with Dioxus and Axum
 
-Un tipo, dal database al DOM.
+One type, from the database to the DOM.
 
 <!--
-Durata: 45 minuti.
-Regola: mai debuggare a palco. Se qualcosa si rompe, parte la registrazione.
+Duration: 45 minutes.
+Rule: never debug on stage. If something breaks, the recording plays.
 -->
 
 ---
 
-# Di cosa parliamo
+# What we'll cover
 
-1. Perché Rust nel web
-2. Axum: il backend
-3. Dioxus 0.7: la UI
-4. Fullstack: unire i due
-5. Demo end-to-end
-6. OIDC e sessioni
-7. Oltre la demo
-
+1. Why Rust on the web
+2. Axum: the backend
+3. Dioxus 0.7: the UI
+4. Fullstack: joining the two
+5. End-to-end demo
+6. OIDC and sessions
+7. Beyond the demo
 
 ---
 
 <!-- _class: lead -->
 
-# 1 · Perché Rust nel web
+# 1 · Why Rust on the web
 
-<!-- 4 minuti -->
+<!-- 4 minutes -->
 
 ---
 
-# La webapp tipica
+# The typical webapp
 
 ```
   TypeScript  ──►  JSON  ──►  Rust
       │                        │
-   tipi UI                 tipi DB
+   UI types                DB types
       │                        │
-      └──── due modelli ───────┘
+      └──── two models ────────┘
 ```
 
-- Due codebase, due set di tipi, due modi di sbagliare.
-- Il contratto tra i due è... una convenzione.
-- Il bug di tipo lo scopri in produzione.
+- Two codebases, two sets of types, two ways to be wrong.
+- The contract between them is... a convention.
+- You find the type bug in production.
 
 ---
 
-# Cosa cambia
+# What changes
 
 ```rust
 // shared-types/src/lib.rs
@@ -191,32 +190,32 @@ pub struct Ticket {
 }
 ```
 
-- Lo stesso tipo compila sul server **e** nel browser.
-- Cambi un campo: il compilatore ti elenca tutti i punti da sistemare.
-- Nessun codegen, nessun schema da tenere allineato.
+- The same type compiles on the server **and** in the browser.
+- Change a field: the compiler lists every place to fix.
+- No codegen, no schema to keep in sync.
 
 ---
 
-# Cosa *non* risolve
+# What it does *not* solve
 
-| Costo | Realtà |
-|-------|--------|
-| Compile time | Cold: minuti (tsc: secondi). Loop incrementale: ~1 s, hot reload RSX sub-second |
-| Ecosistema UI | Più giovane di React |
-| WASM | ~700 KB gz vs ~250 KB Angular; no code splitting per rotta |
-| Assunzioni | Meno Rust dev che TS dev |
+| Cost | Reality |
+|------|---------|
+| Compile time | Cold: minutes (tsc: seconds). Incremental loop: ~1 s, RSX hot reload sub-second |
+| UI ecosystem | Younger than React |
+| WASM | ~700 KB gz vs ~250 KB Angular; no per-route code splitting |
+| Assumptions | Fewer Rust devs than TS devs |
 
 ---
 
 <!-- _class: lead -->
 
-# 2 · Axum: il backend
+# 2 · Axum: the backend
 
-<!-- 7 minuti -->
+<!-- 7 minutes -->
 
 ---
 
-# Axum in tre concetti
+# Axum in three concepts
 
 ```rust
 let app = Router::new()
@@ -227,13 +226,13 @@ let app = Router::new()
 axum::serve(listener, app).await?;
 ```
 
-- **Router**: composizione, non configurazione.
-- **Handler**: una funzione async, niente trait da implementare.
-- **Extractor**: i parametri arrivano dai tipi della firma.
+- **Router**: composition, not configuration.
+- **Handler**: an async function, no trait to implement.
+- **Extractor**: parameters come from the signature types.
 
 ---
 
-# Handler ed extractor
+# Handlers and extractors
 
 ```rust
 async fn create(
@@ -245,13 +244,13 @@ async fn create(
 }
 ```
 
-- `State` → pool, config, qualunque cosa.
-- `Json<T>` → body deserializzato, o `400` automatico.
-- Il tipo di ritorno *è* la risposta.
+- `State` → pool, config, anything.
+- `Json<T>` → deserialized body, or automatic `400`.
+- The return type *is* the response.
 
 ---
 
-# Errori: il tipo decide lo status
+# Errors: the type decides the status
 
 ```rust
 impl IntoResponse for AppError {
@@ -261,35 +260,35 @@ impl IntoResponse for AppError {
 }
 ```
 
-| Variante | Status | Payload |
-|----------|--------|---------|
-| `Validation` | 422 | messaggio per l'utente |
-| `NotFound` | 404 | messaggio per l'utente |
-| `Database` | 500 | `"Errore interno"` |
+| Variant | Status | Payload |
+|---------|--------|---------|
+| `Validation` | 422 | user-facing message |
+| `NotFound` | 404 | user-facing message |
+| `Database` | 500 | `"Internal error"` |
 
-> I dettagli interni non escono dal server.
+> Internal details never leave the server.
 
 ---
 
-# Perché Axum
+# Why Axum
 
-- Costruito su `tower`: middleware componibili, non un framework a sé.
-- Zero magia: quello che leggi è quello che gira.
-- È il server che Dioxus usa sotto il cofano.
+- Built on `tower`: composable middleware, not a framework of its own.
+- Zero magic: what you read is what runs.
+- It is the server Dioxus uses under the hood.
 
-> Non devi scegliere tra Axum e Dioxus: sono lo stesso stack.
+> You don't have to choose between Axum and Dioxus: they are the same stack.
 
 ---
 
 <!-- _class: lead -->
 
-# 3 · Dioxus 0.7: la UI
+# 3 · Dioxus 0.7: the UI
 
-<!-- 9 minuti -->
+<!-- 9 minutes -->
 
 ---
 
-# `rsx!` è una macro
+# `rsx!` is a macro
 
 ```rust
 rsx! {
@@ -302,13 +301,13 @@ rsx! {
 }
 ```
 
-- Non è un template language: è Rust.
-- Attributo sbagliato? Errore di compilazione.
-- `if`, `for`, `match` sono quelli veri.
+- It's not a template language: it's Rust.
+- Wrong attribute? Compile error.
+- `if`, `for`, `match` are the real ones.
 
 ---
 
-# Componenti e stato
+# Components and state
 
 ```rust
 #[component]
@@ -324,13 +323,13 @@ fn Counter() -> Element {
 }
 ```
 
-- Componente = funzione con `#[component]`.
-- `Signal`: legge e scrive, e chi legge si ri-renderizza.
-- Niente `setState`, niente dipendenze da dichiarare.
+- Component = function with `#[component]`.
+- `Signal`: reads and writes, and whoever reads re-renders.
+- No `setState`, no dependencies to declare.
 
 ---
 
-# Routing tipizzato
+# Typed routing
 
 ```rust
 #[derive(Routable, Clone, PartialEq)]
@@ -343,31 +342,31 @@ enum Route {
 }
 ```
 
-- Le route sono un `enum`: il compilatore sa quali esistono.
-- `Link { to: Route::Home {} }` non può puntare a una pagina inesistente.
-- `Outlet` per i layout condivisi.
+- Routes are an `enum`: the compiler knows which ones exist.
+- `Link { to: Route::Home {} }` cannot point to a nonexistent page.
+- `Outlet` for shared layouts.
 
 ---
 
-# Cosa *non* è Dioxus
+# What Dioxus *is not*
 
-- Non è "React con Rust sopra": niente VDOM diff globale.
-- Non è un framework solo web: stesso codice per desktop e mobile.
-- Non è magia: se il primo render server e client divergono, l'hydration si rompe.
+- It's not "React with Rust on top": no global VDOM diff.
+- It's not a web-only framework: same code for desktop and mobile.
+- It's not magic: if the first server and client render diverge, hydration breaks.
 
-> Regola d'oro: il primo render deve essere identico.
+> Golden rule: the first render must be identical.
 
 ---
 
 <!-- _class: lead -->
 
-# 4 · Fullstack: unire i due
+# 4 · Fullstack: joining the two
 
-<!-- 8 minuti -->
+<!-- 8 minutes -->
 
 ---
 
-# Un crate, due binari
+# One crate, two binaries
 
 ```toml
 [features]
@@ -375,35 +374,35 @@ web    = ["dioxus/web"]
 server = ["dioxus/server", "dep:axum", "dep:tokio", "dep:sqlx"]
 ```
 
-- `dx serve` compila **entrambi**.
-- Il codice server-only è dietro `#[cfg(feature = "server")]`.
-- `sqlx` non entra mai nel bundle WASM.
+- `dx serve` compiles **both**.
+- Server-only code sits behind `#[cfg(feature = "server")]`.
+- `sqlx` never enters the WASM bundle.
 
 ---
 
-# Struttura del workspace
+# Workspace structure
 
 ```
 crates/
-  app/                  # binario fullstack
+  app/                  # fullstack binary
     src/main.rs         # Axum + Dioxus
-    src/routes.rs       # enum Route
-    src/pages/          # UI condivisa
+    src/routes.rs       # Route enum
+    src/pages/          # shared UI
     src/auth.rs         # current_user (client-visible)
-    src/server/         # solo server: db, errori, auth OIDC
-    migrations/         # SQL embedded
-  shared-types/         # DTO serde
-  demo-ui/              # componenti presentazionali
-rauthy/bootstrap/       # utente + client OIDC
+    src/server/         # server only: db, errors, OIDC auth
+    migrations/         # embedded SQL
+  shared-types/         # serde DTOs
+  demo-ui/              # presentational components
+rauthy/bootstrap/       # OIDC user + client
 ```
 
-- `app` compila due volte: `web` e `server`.
-- `shared-types` è l'unico contratto tra i due lati.
-- `server/` non entra mai nel bundle WASM.
+- `app` compiles twice: `web` and `server`.
+- `shared-types` is the only contract between the two sides.
+- `server/` never enters the WASM bundle.
 
 ---
 
-# Axum resta il server
+# Axum stays the server
 
 ```rust
 let router = axum::Router::new()
@@ -411,9 +410,9 @@ let router = axum::Router::new()
     .into_make_service();
 ```
 
-- Un solo processo, un solo origin, un solo deploy.
-- Le tue route Axum e le server function convivono.
-- Nessun proxy, nessun CORS.
+- One process, one origin, one deploy.
+- Your Axum routes and the server functions coexist.
+- No proxy, no CORS.
 
 ---
 
@@ -426,19 +425,19 @@ pub async fn create_ticket(input: NewTicket) -> ServerFnResult<Ticket> {
 }
 ```
 
-Sul client:
+On the client:
 
 ```rust
 let ticket = create_ticket(input).await?;
 ```
 
-- Stessa firma, due implementazioni generate dal macro.
-- Il client fa una POST vera: guardala in DevTools.
+- Same signature, two implementations generated by the macro.
+- The client makes a real POST: look at it in DevTools.
 
 <!--
-Nella demo la funzione ha anche `cookies: CookieJar` e chiama
-`require_session` prima del DB. Il client non cambia firma: passa solo `input`.
-Dettaglio auth: blocco 6.
+In the demo the function also takes `cookies: CookieJar` and calls
+`require_session` before the DB. The client signature doesn't change: it only passes `input`.
+Auth detail: block 6.
 -->
 
 ---
@@ -449,72 +448,72 @@ Dettaglio auth: blocco 6.
   GET /tickets              ┌──────────────┐
   ────────────────────────► │  Axum + SSR  │
                             └──────┬───────┘
-                                   │ HTML già renderizzato
+                                   │ HTML already rendered
                                    ▼
                             ┌──────────────┐
                             │   Browser    │
                             └──────┬───────┘
-                                   │ wasm + eventi
+                                   │ wasm + events
                                    ▼
                             ┌──────────────┐
-                            │  interattivo │
+                            │  interactive │
                             └──────────────┘
 ```
 
-- Con JS disabilitato la pagina **c'è già** (sessione attiva).
-- `use_server_future` mette i dati nell'HTML iniziale.
+- With JS disabled the page **is already there** (active session).
+- `use_server_future` puts the data in the initial HTML.
 
 ---
 
 <!-- _class: lead -->
 
-# 5 · Demo end-to-end
+# 5 · End-to-end demo
 
-<!-- 6 minuti -->
+<!-- 6 minutes -->
 
 ---
 
-# Cosa guardare
+# What to watch
 
-1. **Home**: SSR della pagina con il logo.
+1. **Home**: SSR of the page with the logo.
 2. **Login**: `/auth/login` → Rauthy (`user@localhost` / `user`) → callback → cookie.
-3. **SSR**: JS off, `/tickets` ha già la lista.
-4. **Hydration**: JS on, il form torna vivo.
-5. **Create**: form → server fn → Postgres → lista.
-6. **Errore**: titolo vuoto → messaggio in pagina.
-7. **Navigazione**: client-side, nessun reload.
-8. **Sessione**: `/api/me` e `401` senza cookie.
+3. **SSR**: JS off, `/tickets` already has the list.
+4. **Hydration**: JS on, the form comes alive.
+5. **Create**: form → server fn → Postgres → list.
+6. **Error**: empty title → message on the page.
+7. **Navigation**: client-side, no reload.
+8. **Session**: `/api/me` and `401` without a cookie.
 
 ---
 
-# L'errore è un dato
+# The error is data
 
 ```json
 {
   "code": 422,
   "data": {
     "ServerError": {
-      "message": "Il titolo è obbligatorio",
+      "message": "Title is required",
       "code": 422,
       "details": {
         "code": "validation",
-        "message": "Il titolo è obbligatorio"
+        "message": "Title is required"
       }
     }
   }
 }
 ```
 
-- `details` trasporta il payload tipizzato.
-- Il client decodifica in `ApiError`, non in una stringa.
+- `details` carries the typed payload.
+- The client decodes into `ApiError`, not a string.
 
 ---
 
 <!-- _class: lead -->
 
-# 6 · OIDC e sessioni
+# 6 · OIDC and sessions
 
-<!-- 4 minuti -->
+<!-- 4 minutes -->
 
 ---
 
@@ -530,16 +529,16 @@ Browser              Axum                     Rauthy
    │──────────────────►│                        │
    │                   │── code + verifier ────►│
    │                   │◄── id_token ───────────│
-   │◄── cookie sessione ─                       │
+   │◄── session cookie ─                        │
 ```
 
-- `state` e `nonce` salvati in `oidc_login_states`, monouso.
-- L'ID token è verificato prima di creare la sessione.
-- Nessuna password nel database della demo.
+- `state` and `nonce` stored in `oidc_login_states`, single-use.
+- The ID token is verified before creating the session.
+- No passwords in the demo database.
 
 ---
 
-# Login e callback
+# Login and callback
 
 ```rust
 // main.rs
@@ -558,12 +557,12 @@ let cookie = Cookie::build((SESSION_COOKIE, session_id.to_string()))
     .build();
 ```
 
-- Sessione su Postgres, non nel token.
-- Cookie `HttpOnly` + `SameSite=Lax`.
+- Session on Postgres, not in the token.
+- `HttpOnly` + `SameSite=Lax` cookie.
 
 ---
 
-# Sessione e server function
+# Session and server function
 
 ```rust
 // server/tickets.rs
@@ -580,57 +579,57 @@ pub async fn list_tickets() -> ServerFnResult<Vec<Ticket>> {
 pub async fn current_user() -> ServerFnResult<Option<AuthUser>> { ... }
 ```
 
-- Il client non vede mai il token OIDC: solo il cookie di sessione.
-- Senza sessione: `401` con payload tipizzato.
-- Fuori scope: autorizzazione fine-grained, refresh token, logout federato.
+- The client never sees the OIDC token: only the session cookie.
+- Without a session: `401` with a typed payload.
+- Out of scope: fine-grained authorization, refresh tokens, federated logout.
 
 ---
 
 <!-- _class: lead -->
 
-# 7 · Oltre la demo
+# 7 · Beyond the demo
 
-<!-- 2 minuti -->
+<!-- 2 minutes -->
 
 ---
 
-# Numeri reali
+# Real numbers
 
-| Artefatto | Debug | Release |
-|-----------|-------|---------|
+| Artifact | Debug | Release |
+|----------|-------|---------|
 | Client (`public/`) | 53 MB | **2.5 MB** |
 | WASM | — | **2.5 MB** |
-| Binario server | 154 MB | **17 MB** |
+| Server binary | 154 MB | **17 MB** |
 
-- `dx bundle` fa minificazione, compressione, hashing.
-- Un artefatto da deployare: il binario.
-
----
-
-# Tre trappole vere
-
-1. `uuid` su `wasm32-unknown-unknown` richiede la feature `js`.
-2. `#[server]` aggiunge un hash al path: usa `#[get("/api/...")]` per path puliti.
-3. `dioxus_ssr::render_element` vuole un runtime: nei test usa `VirtualDom::new`.
+- `dx bundle` does minification, compression, hashing.
+- One artifact to deploy: the binary.
 
 ---
 
-# Fuori scope, dichiarato
+# Three real traps
 
-- **Autorizzazione fine-grained**: ruoli e permessi meritano un talk a parte.
-- Refresh token e logout federato.
-- Deploy reale, CI, osservabilità.
-- Test e2e nel browser.
+1. `uuid` on `wasm32-unknown-unknown` needs the `js` feature.
+2. `#[server]` adds a hash to the path: use `#[get("/api/...")]` for clean paths.
+3. `dioxus_ssr::render_element` wants a runtime: in tests use `VirtualDom::new`.
 
 ---
 
-# Cosa portare a casa
+# Out of scope, stated
 
-1. Un tipo condiviso vale più di dieci convenzioni.
-2. Axum e Dioxus non competono: si compongono.
-3. Le server function sono solo funzioni, finché non guardi il network.
-4. OIDC: identità delegata, sessione tua.
-5. Gli errori tipizzati cambiano l'esperienza utente.
+- **Fine-grained authorization**: roles and permissions deserve their own talk.
+- Refresh tokens and federated logout.
+- Real deployment, CI, observability.
+- Browser e2e tests.
+
+---
+
+# Takeaways
+
+1. One shared type is worth ten conventions.
+2. Axum and Dioxus don't compete: they compose.
+3. Server functions are just functions, until you look at the network.
+4. OIDC: delegated identity, your own session.
+5. Typed errors change the user experience.
 
 ---
 
@@ -638,9 +637,9 @@ pub async fn current_user() -> ServerFnResult<Option<AuthUser>> { ... }
 <!-- _paginate: false -->
 <!-- _header: '' -->
 
-# Domande?
+# Questions?
 
-Repo demo e slide:
+Demo repo and slides:
 
 ```
 github.com/RedSoftwareSystems/webapps-with-dioxus-and-axum
