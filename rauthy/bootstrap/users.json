@@ -7,7 +7,9 @@
     "password": {
       "Plain": "user"
     },
-    "roles": ["user"],
+    "roles": [
+      "user"
+    ],
     "enabled": true,
     "email_verified": true
   }

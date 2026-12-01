@@ -644,3 +644,9 @@ Demo repo and slides:
 ```
 github.com/RedSoftwareSystems/webapps-with-dioxus-and-axum
 ```
+
+**Dioxus** · [dioxuslabs.com](https://dioxuslabs.com) · [GitHub](https://github.com/DioxusLabs/dioxus) · [Discord](https://discord.gg/XgGxMSkvUM)
+
+**Axum** · [docs.rs/axum](https://docs.rs/axum) · [GitHub](https://github.com/tokio-rs/axum) · [Discord](https://discord.gg/tokio)
+
+> Axum lives in the Tokio Discord: `#axum`.

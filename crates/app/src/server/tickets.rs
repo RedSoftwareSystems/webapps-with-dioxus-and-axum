@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use shared_types::{NewTicket, Ticket};
+use shared_types::{NewTicket, Ticket, UpdateTicket};
 
 #[cfg(feature = "server")]
 use crate::server::auth::require_session;
@@ -33,8 +33,8 @@ impl From<TicketRow> for Ticket {
 }
 
 #[cfg(feature = "server")]
-fn validate(input: &NewTicket) -> Result<(), AppError> {
-    let title = input.title.trim();
+fn validate_title(title: &str) -> Result<(), AppError> {
+    let title = title.trim();
 
     if title.is_empty() {
         return Err(AppError::Validation("Title is required".to_string()));
@@ -66,7 +66,7 @@ async fn fetch_tickets() -> Result<Vec<Ticket>, AppError> {
 async fn insert_ticket(input: NewTicket) -> Result<Ticket, AppError> {
     use crate::server::db;
 
-    validate(&input)?;
+    validate_title(&input.title)?;
 
     let row = sqlx::query_as::<_, TicketRow>(
         "INSERT INTO tickets (id, title, body) VALUES ($1, $2, $3) RETURNING id, title, body, done",
@@ -78,6 +78,65 @@ async fn insert_ticket(input: NewTicket) -> Result<Ticket, AppError> {
     .await?;
 
     Ok(Ticket::from(row))
+}
+
+#[cfg(feature = "server")]
+fn parse_id(id: &str) -> Result<uuid::Uuid, AppError> {
+    uuid::Uuid::parse_str(id).map_err(|_| AppError::NotFound("Ticket not found".to_string()))
+}
+
+#[cfg(feature = "server")]
+async fn fetch_ticket(id: &str) -> Result<Ticket, AppError> {
+    use crate::server::db;
+
+    let id = parse_id(id)?;
+
+    let row =
+        sqlx::query_as::<_, TicketRow>("SELECT id, title, body, done FROM tickets WHERE id = $1")
+            .bind(id)
+            .fetch_optional(db::pool()?)
+            .await?;
+
+    row.map(Ticket::from)
+        .ok_or_else(|| AppError::NotFound("Ticket not found".to_string()))
+}
+
+#[cfg(feature = "server")]
+async fn update_ticket_row(id: &str, input: UpdateTicket) -> Result<Ticket, AppError> {
+    use crate::server::db;
+
+    validate_title(&input.title)?;
+
+    let id = parse_id(id)?;
+
+    let row = sqlx::query_as::<_, TicketRow>(
+        "UPDATE tickets SET title = CASE WHEN $3 THEN title ELSE $2 END, body = CASE WHEN $3 THEN body ELSE $4 END, done = $3 WHERE id = $1 RETURNING id, title, body, done",
+    )
+    .bind(id)
+    .bind(input.title.trim())
+    .bind(input.done)
+    .bind(&input.body)
+    .fetch_optional(db::pool()?)
+    .await?;
+
+    row.map(Ticket::from)
+        .ok_or_else(|| AppError::NotFound("Ticket not found".to_string()))
+}
+
+#[cfg(feature = "server")]
+async fn delete_ticket_row(id: uuid::Uuid) -> Result<(), AppError> {
+    use crate::server::db;
+
+    let result = sqlx::query("DELETE FROM tickets WHERE id = $1")
+        .bind(id)
+        .execute(db::pool()?)
+        .await?;
+
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound("Ticket not found".to_string()));
+    }
+
+    Ok(())
 }
 
 #[get("/api/list_tickets", cookies: CookieJar)]
@@ -92,6 +151,27 @@ pub async fn create_ticket(input: NewTicket) -> ServerFnResult<Ticket> {
     require_session(&cookies).await?;
 
     Ok(insert_ticket(input).await?)
+}
+
+#[post("/api/delete_ticket", cookies: CookieJar)]
+pub async fn delete_ticket(id: uuid::Uuid) -> ServerFnResult<()> {
+    require_session(&cookies).await?;
+
+    Ok(delete_ticket_row(id).await?)
+}
+
+#[get("/api/get_ticket/{id}", cookies: CookieJar)]
+pub async fn get_ticket(id: String) -> ServerFnResult<Ticket> {
+    require_session(&cookies).await?;
+
+    Ok(fetch_ticket(&id).await?)
+}
+
+#[post("/api/update_ticket", cookies: CookieJar)]
+pub async fn update_ticket(id: String, input: UpdateTicket) -> ServerFnResult<Ticket> {
+    require_session(&cookies).await?;
+
+    Ok(update_ticket_row(&id, input).await?)
 }
 
 #[cfg(all(test, feature = "server"))]
@@ -129,6 +209,190 @@ mod tests {
         let all = fetch_tickets().await.expect("list tickets");
 
         assert!(all.iter().any(|ticket| ticket.id == created.id));
+    }
+
+    #[tokio::test]
+    async fn get_returns_the_created_ticket() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let created = insert_ticket(NewTicket {
+            title: "fetch me".to_string(),
+            body: "with details".to_string(),
+        })
+        .await
+        .expect("create ticket");
+
+        let fetched = fetch_ticket(&created.id.to_string())
+            .await
+            .expect("get ticket");
+
+        assert_eq!(fetched, created);
+    }
+
+    #[tokio::test]
+    async fn getting_a_missing_ticket_returns_not_found() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let error = fetch_ticket(&uuid::Uuid::now_v7().to_string())
+            .await
+            .expect_err("missing ticket should not load");
+
+        assert!(matches!(error, AppError::NotFound(_)));
+    }
+
+    #[tokio::test]
+    async fn getting_a_malformed_id_returns_not_found() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let error = fetch_ticket("not-a-uuid")
+            .await
+            .expect_err("malformed id should not load");
+
+        assert!(matches!(error, AppError::NotFound(_)));
+    }
+
+    #[tokio::test]
+    async fn update_changes_title_body_and_done() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let created = insert_ticket(NewTicket {
+            title: "before".to_string(),
+            body: "old body".to_string(),
+        })
+        .await
+        .expect("create ticket");
+
+        let updated = update_ticket_row(
+            &created.id.to_string(),
+            UpdateTicket {
+                title: "after".to_string(),
+                body: "new body".to_string(),
+                done: false,
+            },
+        )
+        .await
+        .expect("update ticket");
+
+        assert_eq!(updated.title, "after");
+        assert_eq!(updated.body, "new body");
+        assert!(!updated.done);
+    }
+
+    #[tokio::test]
+    async fn update_with_done_true_keeps_title_and_body() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let created = insert_ticket(NewTicket {
+            title: "finish me".to_string(),
+            body: "frozen body".to_string(),
+        })
+        .await
+        .expect("create ticket");
+
+        let updated = update_ticket_row(
+            &created.id.to_string(),
+            UpdateTicket {
+                title: "finished".to_string(),
+                body: "ignored body".to_string(),
+                done: true,
+            },
+        )
+        .await
+        .expect("update ticket");
+
+        assert_eq!(updated.title, "finish me");
+        assert_eq!(updated.body, "frozen body");
+        assert!(updated.done);
+    }
+
+    #[tokio::test]
+    async fn update_with_blank_title_is_rejected() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let created = insert_ticket(NewTicket {
+            title: "keep title".to_string(),
+            body: String::new(),
+        })
+        .await
+        .expect("create ticket");
+
+        let error = update_ticket_row(
+            &created.id.to_string(),
+            UpdateTicket {
+                title: "   ".to_string(),
+                body: String::new(),
+                done: false,
+            },
+        )
+        .await
+        .expect_err("validation should fail");
+
+        assert!(matches!(error, AppError::Validation(_)));
+    }
+
+    #[tokio::test]
+    async fn updating_a_missing_ticket_returns_not_found() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let error = update_ticket_row(
+            &uuid::Uuid::now_v7().to_string(),
+            UpdateTicket {
+                title: "ghost".to_string(),
+                body: String::new(),
+                done: false,
+            },
+        )
+        .await
+        .expect_err("missing ticket should not update");
+
+        assert!(matches!(error, AppError::NotFound(_)));
+    }
+
+    #[tokio::test]
+    async fn delete_removes_the_ticket() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let created = insert_ticket(NewTicket {
+            title: "delete me".to_string(),
+            body: String::new(),
+        })
+        .await
+        .expect("create ticket");
+
+        delete_ticket_row(created.id).await.expect("delete ticket");
+
+        let all = fetch_tickets().await.expect("list tickets");
+
+        assert!(!all.iter().any(|ticket| ticket.id == created.id));
+    }
+
+    #[tokio::test]
+    async fn deleting_a_missing_ticket_returns_not_found() {
+        if setup().await.is_none() {
+            return;
+        }
+
+        let error = delete_ticket_row(uuid::Uuid::now_v7())
+            .await
+            .expect_err("missing ticket should not delete");
+
+        assert!(matches!(error, AppError::NotFound(_)));
     }
 
     #[tokio::test]
@@ -183,6 +447,40 @@ mod tests {
 
         assert_eq!(
             crate::api_error::api_error(&list_error).code,
+            ApiErrorCode::Unauthorized
+        );
+
+        let delete_error = delete_ticket(uuid::Uuid::now_v7())
+            .await
+            .expect_err("delete_ticket must require a session");
+
+        assert_eq!(
+            crate::api_error::api_error(&delete_error).code,
+            ApiErrorCode::Unauthorized
+        );
+
+        let get_error = get_ticket(uuid::Uuid::now_v7().to_string())
+            .await
+            .expect_err("get_ticket must require a session");
+
+        assert_eq!(
+            crate::api_error::api_error(&get_error).code,
+            ApiErrorCode::Unauthorized
+        );
+
+        let update_error = update_ticket(
+            uuid::Uuid::now_v7().to_string(),
+            UpdateTicket {
+                title: "ticket without session".to_string(),
+                body: String::new(),
+                done: false,
+            },
+        )
+        .await
+        .expect_err("update_ticket must require a session");
+
+        assert_eq!(
+            crate::api_error::api_error(&update_error).code,
             ApiErrorCode::Unauthorized
         );
     }

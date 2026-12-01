@@ -32,6 +32,11 @@ network alias of the same name, so both sides of the OIDC flow use one issuer.
 `OIDC_INSECURE_TLS` accepts Rauthy's self-signed certificate and is for local
 development only.
 
+The admin UI is at <https://rauthy.localhost:8443/auth/v1/admin>. Log in with
+`admin@localhost` / `admin`; `BOOTSTRAP_ADMIN_PASSWORD_PLAIN` sets that password
+when Rauthy initializes an empty database. `LOCAL_TEST=true` disables forced MFA
+for the admin account. These credentials are development-only.
+
 The forwarded ports are declared in `devcontainer.json`: `8080` (app), `5432`
 (Postgres) and `8443` (Rauthy).
 

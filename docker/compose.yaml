@@ -23,6 +23,9 @@ services:
     image: ghcr.io/sebadob/rauthy:0.37.2
     environment:
       LOCAL_TEST: "true"
+      # Dev-only: deterministic admin login (admin@localhost / admin).
+      # Applies only when the Rauthy database is empty.
+      BOOTSTRAP_ADMIN_PASSWORD_PLAIN: "admin"
       # The browser resolves *.localhost to 127.0.0.1; containers resolve the
       # network alias below. Same issuer for both sides of the OIDC flow.
       PUB_URL: rauthy.localhost:8443

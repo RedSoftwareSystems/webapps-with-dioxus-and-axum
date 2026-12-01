@@ -6,6 +6,7 @@ pub fn Input(
     value: String,
     oninput: EventHandler<String>,
     #[props(default)] placeholder: String,
+    #[props(default)] disabled: bool,
 ) -> Element {
     rsx! {
         label { class: "field",
@@ -14,6 +15,7 @@ pub fn Input(
                 class: "field-input",
                 value,
                 placeholder,
+                disabled,
                 oninput: move |event| oninput.call(event.value()),
             }
         }

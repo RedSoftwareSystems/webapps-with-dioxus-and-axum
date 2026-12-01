@@ -19,6 +19,14 @@ pub struct NewTicket {
     pub body: String,
 }
 
+/// Payload sent by the client to update a ticket.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateTicket {
+    pub title: String,
+    pub body: String,
+    pub done: bool,
+}
+
 /// Machine-readable error kind returned by the server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -87,6 +95,20 @@ mod tests {
         let decoded: NewTicket = serde_json::from_str(&json).expect("deserialize");
 
         assert_eq!(new_ticket, decoded);
+    }
+
+    #[test]
+    fn update_ticket_roundtrips_through_json() {
+        let update = UpdateTicket {
+            title: "Updated".to_string(),
+            body: "New body".to_string(),
+            done: true,
+        };
+
+        let json = serde_json::to_string(&update).expect("serialize");
+        let decoded: UpdateTicket = serde_json::from_str(&json).expect("deserialize");
+
+        assert_eq!(update, decoded);
     }
 
     #[test]

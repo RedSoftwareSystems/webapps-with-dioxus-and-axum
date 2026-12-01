@@ -4,8 +4,14 @@
 
 mod button;
 mod card;
+mod confirm_dialog;
 mod input;
+mod modal;
+mod switch;
 
 pub use button::{Button, ButtonVariant};
 pub use card::Card;
+pub use confirm_dialog::ConfirmDialog;
 pub use input::Input;
+pub use modal::Modal;
+pub use switch::Switch;

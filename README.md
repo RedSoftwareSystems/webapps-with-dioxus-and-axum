@@ -34,8 +34,8 @@ Open <http://localhost:8080>.
 - `/tickets` requires login: use `user@localhost` / `user`.
 - Rauthy is at <https://rauthy.localhost:8443> (self-signed certificate: accept the
   browser warning). The OIDC client is called `demo`.
-- Rauthy's random admin password appears only once in the logs:
-  `docker compose -f .devcontainer/compose.yaml logs rauthy`.
+- Rauthy admin UI: <https://rauthy.localhost:8443/auth/v1/admin> with
+  `admin@localhost` / `admin` (bootstrap password, development only).
 
 Migrations run at server startup: no manual step.
 The `DATABASE_URL` and `OIDC_*` variables are already set by the devcontainer.
