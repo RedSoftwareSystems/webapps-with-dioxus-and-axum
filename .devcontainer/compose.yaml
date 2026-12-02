@@ -61,7 +61,7 @@ services:
   # Test-mode OIDC provider. The demo config (LOCAL_TEST) is unsafe by design;
   # never use it outside local development.
   rauthy:
-    image: ghcr.io/sebadob/rauthy:0.37.2
+    image: ghcr.io/sebadob/rauthy:0.38.0
     environment:
       LOCAL_TEST: "true"
       # Dev-only: deterministic admin login (admin@localhost / admin).
