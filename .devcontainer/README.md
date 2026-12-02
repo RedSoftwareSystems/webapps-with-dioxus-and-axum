@@ -54,6 +54,10 @@ The repository is bind-mounted at `/workspaces/webapps-with-dioxus-and-axum`.
 The ignored `certs/` directory is also mounted read-only at `/certs`; nothing in
 the current configuration consumes it.
 
+`target/` is pre-created on the host by `initializeCommand` before Docker
+starts. Without it, Docker creates the named-volume mountpoint as `root`, and
+host tooling cannot write to `target/`.
+
 ## Docker-in-Docker
 
 The `app` container runs its own Docker daemon, installed by the
@@ -91,7 +95,7 @@ breaking the `docker/` stack. Treat the dev container as trusted as the host.
 |--------|---------|---------|
 | `post-create.sh` | `postCreateCommand` | Starts the ADB server |
 | `post-start.sh` | `postStartCommand` | Fallback start for `dockerd` when the runtime ignores the feature entrypoint; idempotent |
-| `initilize.sh` | not wired | Intended host-side `initializeCommand`; it is not currently referenced by `devcontainer.json` |
+| `initilize.sh` | `initializeCommand` (host) | Ensures host bind-mount sources and the `target/` mountpoint exist before Docker starts |
 
 ## Resetting the environment
 

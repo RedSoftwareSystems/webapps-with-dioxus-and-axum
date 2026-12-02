@@ -4,6 +4,13 @@
 # container configuration due to a missing path.
 set -euo pipefail
 
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Compose mounts a named volume over <repo>/target. If the host path is
+# missing, Docker creates the mountpoint as root; pre-create it as the host
+# user instead so host tooling can write to target/.
+mkdir -p "${repo_root}/target"
+
 # Ensure bind-mount sources exist on host
 mkdir -p "${HOME}/.ssh"
 chmod 700 "${HOME}/.ssh"

@@ -63,6 +63,9 @@
   // Keep the compose service command (which fixes volume ownership) instead
   // of letting the devcontainer runtime replace it with a `sleep infinity` stub.
   "overrideCommand": false,
+  // Host-side setup: create bind-mount and volume mountpoint sources as the
+  // host user, so Docker does not create them as root.
+  "initializeCommand": "./.devcontainer/initilize.sh",
   "postCreateCommand": "bash .devcontainer/post-create.sh",
   // Fallback for runtimes that ignore the docker-in-docker feature entrypoint:
   // start dockerd if needed, and warn if the host pcscd socket is missing.
